@@ -496,7 +496,7 @@ fun AdminVersionControlPanel(
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(bi(bn, "বর্তমান ইনস্টলড ভার্সন", "Installed Build Version"), style = MaterialTheme.typography.labelSmall, color = MutedGray)
-                    Text("v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE}) • fzespots.apk", style = FZTabularStyle.copy(fontSize = 15.sp, color = LiveCyan))
+                    Text("v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE}) • fzesports.apk", style = FZTabularStyle.copy(fontSize = 15.sp, color = LiveCyan))
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -504,7 +504,7 @@ fun AdminVersionControlPanel(
                 bi(
                     bn,
                     "GitHub repo বা version.json লিংক দিলে অ্যাপ প্রতিবার নতুন রিলিজ অটো-ডিটেক্ট করে ডাউনলোড ও ইনস্টল করতে পারবে।",
-                    "Set your GitHub repo or raw version.json URL so players automatically detect, download, and install new fzespots.apk releases."
+                    "Set your GitHub repo or raw version.json URL so players automatically detect, download, and install new fzesports.apk releases."
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedGray
@@ -521,7 +521,7 @@ fun AdminVersionControlPanel(
                 value = feedUrl,
                 onValueChange = { feedUrl = it },
                 label = { Text(bi(bn, "GitHub Repo বা version.json ফিড লিংক", "GitHub Repo / version.json Feed URL")) },
-                placeholder = { Text("https://github.com/OWNER/REPO", color = MutedGray.copy(alpha = 0.6f)) },
+                placeholder = { Text("https://github.com/nushratnafiz-svg/FZesports", color = MutedGray.copy(alpha = 0.6f)) },
                 singleLine = true,
                 colors = adminFieldColors(),
                 modifier = Modifier.fillMaxWidth().testTag("admin_update_feed_input")
@@ -542,9 +542,9 @@ fun AdminVersionControlPanel(
                         if (match != null) {
                             val owner = match.groupValues[1]
                             val repo = match.groupValues[2].removeSuffix(".git")
-                            dlUrl = "https://github.com/$owner/$repo/releases/latest/download/fzespots.apk"
+                            dlUrl = "https://github.com/$owner/$repo/releases/latest/download/fzesports.apk"
                         } else if (dlUrl.isBlank()) {
-                            dlUrl = "https://github.com/OWNER/REPO/releases/latest/download/fzespots.apk"
+                            dlUrl = "https://github.com/nushratnafiz-svg/FZesports/releases/latest/download/fzesports.apk"
                         }
                     },
                     border = BorderStroke(1.dp, p.primary.copy(alpha = 0.5f)),
@@ -557,7 +557,7 @@ fun AdminVersionControlPanel(
             OutlinedTextField(
                 value = dlUrl,
                 onValueChange = { dlUrl = it },
-                label = { Text(bi(bn, "ডিরেক্ট fzespots.apk ডাউনলোড লিংক", "Direct fzespots.apk Download URL")) },
+                label = { Text(bi(bn, "ডিরেক্ট fzesports.apk ডাউনলোড লিংক", "Direct fzesports.apk Download URL")) },
                 colors = adminFieldColors(),
                 modifier = Modifier.fillMaxWidth().testTag("admin_update_url_input")
             )

@@ -1,14 +1,14 @@
 {
   "appName": "FZ Esports",
   "packageName": "com.aistudio.fzesports.kqwzxm",
-  "apkFile": "fzespots.apk",
+  "apkFile": "fzesports.apk",
   "versionCode": 1,
   "versionName": "1.0",
-  "downloadUrl": "https://github.com/OWNER/REPO/releases/latest/download/fzespots.apk",
-  "sha256": "a9c95e835689d3cd56d8039b0eddbec38f82a3a9f3842477f2e493bf3b5a7d99",
+  "downloadUrl": "https://github.com/nushratnafiz-svg/FZesports/releases/latest/download/fzesports.apk",
+  "sha256": "0030b11241ca1a2a0787de48bc989d1d1454738895b493c13279ddecfbeb3f6c",
   "sizeBytes": 37683942,
   "forceUpdate": false,
   "releaseNotesEn": "Initial FZ Esports release with Pro Bento HUD, Lucky Draw Arena, E2EE Chat Hub, Admin Support Inbox, and built-in GitHub auto-updater.",
   "releaseNotesBn": "নতুন বেন্টো ড্যাশবোর্ড, লাকি ড্র অ্যারেনা, E2EE চ্যাট হাব, অ্যাডমিন সাপোর্ট ইনবক্স এবং অটো-আপডেটার সহ FZ Esports এর নতুন রিলিজ।",
-  "updatedAt": "2026-12-24T17:05:51Z"
+  "updatedAt": "2026-12-24T17:39:57Z"
 }

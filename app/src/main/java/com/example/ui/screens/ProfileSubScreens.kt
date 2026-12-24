@@ -1540,7 +1540,7 @@ fun SettingsScreen(
                                     color = p.textPrimary
                                 )
                                 Text(
-                                    "fzespots.apk • v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})",
+                                    "fzesports.apk • v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = LiveCyan
                                 )

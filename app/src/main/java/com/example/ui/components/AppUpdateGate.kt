@@ -206,7 +206,7 @@ private fun DownloadProgressBlock(downloadState: ApkDownloadState, bn: Boolean) 
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                bi(bn, "ডাউনলোড হচ্ছে...", "Downloading fzespots.apk..."),
+                                bi(bn, "ডাউনলোড হচ্ছে...", "Downloading fzesports.apk..."),
                                 style = MaterialTheme.typography.labelMedium.copy(color = LiveCyan, fontWeight = FontWeight.Bold)
                             )
                             Text(

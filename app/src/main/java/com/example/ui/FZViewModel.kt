@@ -219,7 +219,7 @@ class FZViewModel(
         val bestName = if (useRemote) remote!!.versionName else cfg.latestVersionName.ifBlank { fsCode.toString() }
         val bestUrl = if (useRemote) remote!!.downloadUrl else cfg.updateDownloadUrl
         val bestSha = if (useRemote) remote!!.sha256.ifBlank { cfg.updateSha256 } else cfg.updateSha256
-        val bestFile = if (useRemote) remote!!.apkFile else "fzespots.apk"
+        val bestFile = if (useRemote) remote!!.apkFile else "fzesports.apk"
         val bestSize = if (useRemote) remote!!.sizeBytes else 0L
         val bestSource = if (useRemote) remote!!.sourceLabel else "Official"
         val bestForce = cfg.forceUpdate || (remote?.forceUpdate == true)

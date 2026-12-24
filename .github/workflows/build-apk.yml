@@ -1,4 +1,4 @@
-name: Build & Release fzespots.apk
+name: Build & Release fzesports.apk
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
       - "v*"
     paths-ignore:
       - "version.json"
-      - "fzespots.apk"
+      - "fzesports.apk"
       - "**.md"
   workflow_dispatch:
 
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build fzespots.apk
+    name: Build fzesports.apk
     runs-on: ubuntu-latest
 
     steps:
@@ -33,6 +33,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
@@ -53,10 +56,10 @@ jobs:
       - name: Ensure gradlew is executable
         run: chmod +x ./gradlew
 
-      - name: Build fzespots.apk
+      - name: Build fzesports.apk
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Prepare fzespots.apk and version.json
+      - name: Prepare fzesports.apk and version.json
         id: meta
         run: |
           APK_SRC=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
@@ -64,9 +67,9 @@ jobs:
             echo "No APK found!"
             exit 1
           fi
-          cp "$APK_SRC" fzespots.apk
-          SHA256=$(sha256sum fzespots.apk | awk '{print $1}')
-          SIZE_BYTES=$(stat -c%s fzespots.apk)
+          cp "$APK_SRC" fzesports.apk
+          SHA256=$(sha256sum fzesports.apk | awk '{print $1}')
+          SIZE_BYTES=$(stat -c%s fzesports.apk)
 
           VERSION_CODE=$(grep -E "versionCode\s*=" app/build.gradle.kts | head -n 1 | grep -oE "[0-9]+")
           VERSION_NAME=$(grep -E "versionName\s*=" app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
@@ -77,9 +80,9 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             RELEASE_TAG="${GITHUB_REF#refs/tags/}"
           fi
-          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/fzespots.apk"
+          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/fzesports.apk"
           if [ "$RELEASE_TAG" = "latest" ]; then
-            DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/fzespots.apk"
+            DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/fzesports.apk"
           fi
           COMMIT_MSG=$(git log -1 --pretty=%s | tr -d '"\\')
 
@@ -87,7 +90,7 @@ jobs:
           {
             "appName": "FZ Esports",
             "packageName": "com.aistudio.fzesports.kqwzxm",
-            "apkFile": "fzespots.apk",
+            "apkFile": "fzesports.apk",
             "versionCode": ${VERSION_CODE},
             "versionName": "${VERSION_NAME}",
             "downloadUrl": "${DOWNLOAD_URL}",
@@ -107,23 +110,23 @@ jobs:
           echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
           cat version.json
 
-      - name: Upload fzespots.apk workflow artifact
+      - name: Upload fzesports.apk workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: fzespots-apk
+          name: fzesports-apk
           path: |
-            fzespots.apk
+            fzesports.apk
             version.json
           retention-days: 90
 
-      - name: Publish GitHub Release with fzespots.apk
+      - name: Publish GitHub Release with fzesports.apk
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.release_tag }}
           name: FZ Esports v${{ steps.meta.outputs.version_name }} (Build ${{ steps.meta.outputs.version_code }})
           make_latest: "true"
           body: |
-            **FZ Esports Android APK (`fzespots.apk`)**
+            **FZ Esports Android APK (`fzesports.apk`)**
 
             - versionCode: ${{ steps.meta.outputs.version_code }}
             - versionName: ${{ steps.meta.outputs.version_name }}
@@ -132,7 +135,7 @@ jobs:
 
             Players with auto-update enabled will automatically receive this update in-app.
           files: |
-            fzespots.apk
+            fzesports.apk
             version.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

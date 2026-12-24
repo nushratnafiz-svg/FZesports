@@ -589,7 +589,7 @@ sealed class UpdatePromptState {
         val notesBn: String,
         val notesEn: String,
         val sha256: String = "",
-        val fileName: String = "fzespots.apk",
+        val fileName: String = "fzesports.apk",
         val sizeBytes: Long = 0L,
         val sourceLabel: String = "Official"
     ) : UpdatePromptState()
@@ -600,7 +600,7 @@ sealed class UpdatePromptState {
         val notesBn: String,
         val notesEn: String,
         val sha256: String = "",
-        val fileName: String = "fzespots.apk",
+        val fileName: String = "fzesports.apk",
         val sizeBytes: Long = 0L,
         val sourceLabel: String = "Official"
     ) : UpdatePromptState()

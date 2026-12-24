@@ -24,7 +24,7 @@ import org.json.JSONObject
 data class RemoteReleaseInfo(
     val versionCode: Long,
     val versionName: String,
-    val apkFile: String = "fzespots.apk",
+    val apkFile: String = "fzesports.apk",
     val downloadUrl: String = "",
     val sha256: String = "",
     val forceUpdate: Boolean = false,
@@ -55,7 +55,7 @@ sealed class ApkDownloadState {
  */
 object AppUpdateManager {
     private const val UPDATES_DIR = "updates"
-    private const val DEFAULT_APK_NAME = "fzespots.apk"
+    private const val DEFAULT_APK_NAME = "fzesports.apk"
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 30_000
     private const val MAX_REDIRECTS = 6
@@ -134,7 +134,7 @@ object AppUpdateManager {
         var digestSha = ""
 
         if (assets != null) {
-            // Prefer exact fzespots.apk, otherwise pick first .apk asset
+            // Prefer exact fzesports.apk, otherwise pick first .apk asset (including legacy names)
             for (i in 0 until assets.length()) {
                 val asset = assets.optJSONObject(i) ?: continue
                 val name = asset.optString("name", "")
