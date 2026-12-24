@@ -1,0 +1,660 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private player profile and anti-cheat binding record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "ign": { "type": "string" },
+        "ffUid": { "type": "string" },
+        "phone": { "type": "string" },
+        "bkashNumber": { "type": "string" },
+        "nagadNumber": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "role": { "type": "string", "enum": ["player", "match_host", "super_admin"] },
+        "avatarUrl": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "matchesPlayed": { "type": "integer" },
+        "totalKills": { "type": "integer" },
+        "totalWon": { "type": "integer" },
+        "totalBooyahs": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "dailyStreak": { "type": "integer" },
+        "lastCheckInDay": { "type": "string" },
+        "banned": { "type": "boolean" },
+        "profileComplete": { "type": "boolean" },
+        "preferredLang": { "type": "string", "enum": ["en", "bn"] },
+        "liteAnimations": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "luckySpendBdt": { "type": "integer" },
+        "luckySpinsUsed": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "ign", "ffUid", "role", "banned", "profileComplete", "createdAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted staff role record",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["super_admin", "match_host"] },
+        "email": { "type": "string" },
+        "assignedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "email", "createdAt"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Official FZ Wallet with separated Deposit, Winning, and Bonus buckets",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "walletId": { "type": "string" },
+        "depositBalance": { "type": "integer" },
+        "winningBalance": { "type": "integer" },
+        "bonusBalance": { "type": "integer" },
+        "lastPromoCode": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "walletId", "depositBalance", "winningBalance", "bonusBalance", "updatedAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Public Free Fire tournament metadata without room secrets",
+      "type": "object",
+      "properties": {
+        "matchCode": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["BR_SOLO", "BR_DUO", "BR_SQUAD", "CLASH_SQUAD", "LONE_WOLF", "CUSTOM", "FREE_GIVEAWAY", "MEGA_CUP"] },
+        "mapName": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "UPCOMING", "LIVE", "FULL", "WAITLIST", "RESULT", "CANCELED"] },
+        "startTimeMillis": { "type": "integer" },
+        "prizePool": { "type": "integer" },
+        "perKill": { "type": "integer" },
+        "entryFee": { "type": "integer" },
+        "minPlayers": { "type": "integer" },
+        "maxPlayers": { "type": "integer" },
+        "joinedCount": { "type": "integer" },
+        "waitlistCount": { "type": "integer" },
+        "perspective": { "type": "string" },
+        "hp": { "type": "integer" },
+        "limitedAmmo": { "type": "boolean" },
+        "characterSkill": { "type": "boolean" },
+        "gunAttributes": { "type": "boolean" },
+        "loadout": { "type": "string" },
+        "deviceRule": { "type": "string" },
+        "roomType": { "type": "string" },
+        "streamUrl": { "type": "string" },
+        "rulesNote": { "type": "string" },
+        "customRulesBn": { "type": "string" },
+        "customRulesEn": { "type": "string" },
+        "paymentGuideBn": { "type": "string" },
+        "paymentGuideEn": { "type": "string" },
+        "claimGuideBn": { "type": "string" },
+        "claimGuideEn": { "type": "string" },
+        "prizeHoldersCount": { "type": "integer" },
+        "prizeTiers": { "type": "array" },
+        "isAdminChallenge": { "type": "boolean" },
+        "reminderCount": { "type": "integer" },
+        "roomReleased": { "type": "boolean" },
+        "winnerIgn": { "type": "string" },
+        "winnerPrize": { "type": "integer" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["matchCode", "title", "category", "mapName", "status", "startTimeMillis", "prizePool", "perKill", "entryFee", "minPlayers", "maxPlayers", "joinedCount", "roomReleased", "createdAt"]
+    },
+    "RoomVault": {
+      "title": "RoomVault",
+      "description": "Locked Free Fire custom room credentials accessible only to registered players and staff",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "roomPassword": { "type": "string" },
+        "released": { "type": "boolean" },
+        "releaseTimeMillis": { "type": "integer" },
+        "allowedUids": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tournamentId", "roomId", "roomPassword", "released", "allowedUids", "updatedAt"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Player tournament registration ticket and final match scorecard",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string" },
+        "tournamentTitle": { "type": "string" },
+        "matchCode": { "type": "string" },
+        "category": { "type": "string" },
+        "mapName": { "type": "string" },
+        "userId": { "type": "string" },
+        "ign": { "type": "string" },
+        "ffUid": { "type": "string" },
+        "slotNumber": { "type": "integer" },
+        "status": { "type": "string", "enum": ["JOINED", "CHECKED_IN", "WAITLIST", "COMPLETED", "REFUNDED", "CANCELED"] },
+        "entryPaid": { "type": "integer" },
+        "rank": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "placementPoints": { "type": "integer" },
+        "killPoints": { "type": "integer" },
+        "totalPoints": { "type": "integer" },
+        "placementPrize": { "type": "integer" },
+        "killPrize": { "type": "integer" },
+        "totalWon": { "type": "integer" },
+        "usedVoucherId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tournamentId", "userId", "ign", "ffUid", "slotNumber", "status", "entryPaid", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Official FZ Wallet ledger entry and manual payment proof",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userIgn": { "type": "string" },
+        "userPhone": { "type": "string" },
+        "type": { "type": "string", "enum": ["DEPOSIT", "WITHDRAWAL", "ENTRY_FEE", "WINNING", "REFUND", "BONUS", "DIAMOND_TOPUP"] },
+        "method": { "type": "string", "enum": ["BKASH", "NAGAD", "ROCKET", "UPAY", "WALLET", "DIAMOND"] },
+        "amount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "PAID", "COMPLETED", "CANCELED"] },
+        "senderNumber": { "type": "string" },
+        "trxId": { "type": "string" },
+        "screenshotData": { "type": "string" },
+        "diamondPack": { "type": "string" },
+        "ffUid": { "type": "string" },
+        "note": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "processedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "method", "amount", "status", "createdAt"]
+    },
+    "PaymentProof": {
+      "title": "PaymentProof",
+      "description": "Public anonymized approved payout proof",
+      "type": "object",
+      "properties": {
+        "maskedPhone": { "type": "string" },
+        "winnerIgn": { "type": "string" },
+        "amount": { "type": "integer" },
+        "method": { "type": "string" },
+        "matchTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["maskedPhone", "winnerIgn", "amount", "method", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public player competitive stats for global and seasonal rankings",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ign": { "type": "string" },
+        "ffUid": { "type": "string" },
+        "matchesPlayed": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "booyahs": { "type": "integer" },
+        "earnings": { "type": "integer" },
+        "seasonPoints": { "type": "integer" },
+        "modeKills": { "type": "object" },
+        "modeBooyahs": { "type": "object" },
+        "modeEarnings": { "type": "object" },
+        "modeMatches": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "ign", "kills", "booyahs", "earnings", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "In-app notification record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string" },
+        "tournamentId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "type", "read", "createdAt"]
+    },
+    "Guild": {
+      "title": "Guild",
+      "description": "Saved player squad roster with invite code",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "tag": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "members": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "members", "updatedAt"]
+    },
+    "Dispute": {
+      "title": "Dispute",
+      "description": "Anti-cheat report, match result dispute, or player kill-proof submission",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userIgn": { "type": "string" },
+        "tournamentId": { "type": "string" },
+        "proofType": { "type": "string", "enum": ["DISPUTE", "KILL_PROOF"] },
+        "claimedKills": { "type": "integer" },
+        "reason": { "type": "string" },
+        "screenshotData": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWED", "RESOLVED", "DISMISSED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tournamentId", "reason", "status", "createdAt"]
+    },
+    "Ticket": {
+      "title": "Ticket",
+      "description": "Customer support ticket",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userIgn": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "reply": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "REPLIED", "CLOSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "message", "status", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Live payment numbers, limits, banners, and app configuration",
+      "type": "object",
+      "properties": {
+        "bkashNumber": { "type": "string" },
+        "bkashType": { "type": "string" },
+        "nagadNumber": { "type": "string" },
+        "nagadType": { "type": "string" },
+        "rocketNumber": { "type": "string" },
+        "rocketType": { "type": "string" },
+        "upayNumber": { "type": "string" },
+        "upayType": { "type": "string" },
+        "paymentInstructions": { "type": "string" },
+        "autoGatewayEnabled": { "type": "boolean" },
+        "gatewayProvider": { "type": "string" },
+        "minDeposit": { "type": "integer" },
+        "maxDeposit": { "type": "integer" },
+        "minWithdraw": { "type": "integer" },
+        "maxWithdraw": { "type": "integer" },
+        "withdrawFeePercent": { "type": "integer" },
+        "challengeFeePercent": { "type": "integer" },
+        "referralBonus": { "type": "integer" },
+        "maintenanceMode": { "type": "boolean" },
+        "announcement": { "type": "string" },
+        "whatsappUrl": { "type": "string" },
+        "telegramUrl": { "type": "string" },
+        "totalPaidOut": { "type": "integer" },
+        "demoPurged": { "type": "boolean" },
+        "latestVersionCode": { "type": "integer" },
+        "latestVersionName": { "type": "string" },
+        "updateDownloadUrl": { "type": "string" },
+        "forceUpdate": { "type": "boolean" },
+        "updateNotesBn": { "type": "string" },
+        "updateNotesEn": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bkashNumber", "nagadNumber", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin/host action audit log",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "target": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "target", "createdAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Bonus promo code definition",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "bonusAmount": { "type": "integer" },
+        "maxUses": { "type": "integer" },
+        "usedCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "expiresAtMillis": { "type": "integer" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "bonusAmount", "maxUses", "usedCount", "active", "createdAt"]
+    },
+    "PromoRedemption": {
+      "title": "PromoRedemption",
+      "description": "One-time per-user promo code redemption receipt",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "userId": { "type": "string" },
+        "bonusAmount": { "type": "integer" },
+        "redeemedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "userId", "bonusAmount", "redeemedAt"]
+    },
+    "TournamentStanding": {
+      "title": "TournamentStanding",
+      "description": "Public per-match live points table row (no PII)",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string" },
+        "userId": { "type": "string" },
+        "ign": { "type": "string" },
+        "rank": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "placementPoints": { "type": "integer" },
+        "killPoints": { "type": "integer" },
+        "totalPoints": { "type": "integer" },
+        "totalWon": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tournamentId", "userId", "ign", "rank", "kills", "totalPoints", "updatedAt"]
+    },
+    "UsedTrxId": {
+      "title": "UsedTrxId",
+      "description": "Registry preventing duplicate TrxID deposits",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "trxId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "trxId", "createdAt"]
+    },
+    "ModeTemplate": {
+      "title": "ModeTemplate",
+      "description": "Permanent Admin-editable default rules, min players, and prize split per game mode",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string" },
+        "minPlayers": { "type": "integer" },
+        "maxPlayers": { "type": "integer" },
+        "prizeHoldersCount": { "type": "integer" },
+        "prizeSplitRatios": { "type": "array" },
+        "defaultEntryFee": { "type": "integer" },
+        "defaultPrizePool": { "type": "integer" },
+        "defaultPerKill": { "type": "integer" },
+        "rulesBn": { "type": "string" },
+        "rulesEn": { "type": "string" },
+        "paymentGuideBn": { "type": "string" },
+        "paymentGuideEn": { "type": "string" },
+        "claimGuideBn": { "type": "string" },
+        "claimGuideEn": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "minPlayers", "maxPlayers", "prizeHoldersCount", "updatedAt"]
+    },
+    "VictoryClaim": {
+      "title": "VictoryClaim",
+      "description": "Player victory prize claim with UID, IGN, and screenshot for Admin verification",
+      "type": "object",
+      "properties": {
+        "sourceType": { "type": "string", "enum": ["TOURNAMENT", "CHALLENGE"] },
+        "sourceId": { "type": "string" },
+        "sourceTitle": { "type": "string" },
+        "category": { "type": "string" },
+        "userId": { "type": "string" },
+        "ign": { "type": "string" },
+        "ffUid": { "type": "string" },
+        "claimedRank": { "type": "integer" },
+        "claimedKills": { "type": "integer" },
+        "screenshotData": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "awardedPrize": { "type": "integer" },
+        "adminNote": { "type": "string" },
+        "processedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sourceType", "sourceId", "userId", "ign", "ffUid", "claimedRank", "screenshotData", "status", "createdAt"]
+    },
+    "Challenge": {
+      "title": "Challenge",
+      "description": "Admin featured or Player-created escrow challenge with fixed 10% platform commission",
+      "type": "object",
+      "properties": {
+        "challengeType": { "type": "string", "enum": ["ADMIN", "PLAYER"] },
+        "title": { "type": "string" },
+        "mode": { "type": "string" },
+        "mapName": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "creatorIgn": { "type": "string" },
+        "creatorFfUid": { "type": "string" },
+        "opponentUid": { "type": "string" },
+        "opponentIgn": { "type": "string" },
+        "opponentFfUid": { "type": "string" },
+        "entryStake": { "type": "integer" },
+        "totalPot": { "type": "integer" },
+        "platformFeePercent": { "type": "integer" },
+        "platformFeeAmount": { "type": "integer" },
+        "winnerPrize": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "ACCEPTED", "CLAIM_PENDING", "COMPLETED", "CANCELED"] },
+        "winnerUid": { "type": "string" },
+        "winnerIgn": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["challengeType", "title", "mode", "mapName", "creatorUid", "entryStake", "totalPot", "platformFeePercent", "platformFeeAmount", "winnerPrize", "status", "createdAt"]
+    },
+    "PlatformRevenue": {
+      "title": "PlatformRevenue",
+      "description": "Immutable 10% platform commission earned from settled Player Challenges",
+      "type": "object",
+      "properties": {
+        "challengeId": { "type": "string" },
+        "mode": { "type": "string" },
+        "totalPot": { "type": "integer" },
+        "feePercent": { "type": "integer" },
+        "revenueAmount": { "type": "integer" },
+        "winnerUid": { "type": "string" },
+        "winnerIgn": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["challengeId", "totalPot", "feePercent", "revenueAmount", "createdAt"]
+    },
+    "LobbyChatMessage": {
+      "title": "LobbyChatMessage",
+      "description": "Real-time pre-match lobby chat message restricted to joined players and staff",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "senderIgn": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["player", "match_host", "super_admin"] },
+        "text": { "type": "string" },
+        "isQuickCallout": { "type": "boolean" },
+        "isPinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tournamentId", "senderUid", "senderIgn", "senderRole", "text", "isQuickCallout", "isPinned", "createdAt"]
+    },
+    "MissionClaim": {
+      "title": "MissionClaim",
+      "description": "Immutable one-time mission XP claim record per player and period",
+      "type": "object",
+      "properties": {
+        "missionId": { "type": "string" },
+        "periodKey": { "type": "string" },
+        "xpReward": { "type": "integer" },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["missionId", "periodKey", "xpReward", "claimedAt"]
+    },
+    "PlayerDirectory": {
+      "title": "PlayerDirectory",
+      "description": "Public zero-PII player lookup directory for E2EE chat discovery by IGN or Free Fire UID",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ign": { "type": "string" },
+        "ignLower": { "type": "string" },
+        "ffUid": { "type": "string" },
+        "role": { "type": "string", "enum": ["player", "match_host", "super_admin"] },
+        "publicKeyB64": { "type": "string" },
+        "online": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "ign", "ignLower", "ffUid", "role", "lastSeenAt"]
+    },
+    "ChatKeyVault": {
+      "title": "ChatKeyVault",
+      "description": "Owner-only encrypted ECDH private key backup for automatic E2EE sync across devices",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "publicKeyB64": { "type": "string" },
+        "encryptedPrivateKey": { "type": "string" },
+        "saltB64": { "type": "string" },
+        "ivB64": { "type": "string" },
+        "keyVersion": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "publicKeyB64", "encryptedPrivateKey", "saltB64", "ivB64", "keyVersion", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "WhatsApp-style E2EE direct, group, or pinned official FZ Support chat thread",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["DM", "GROUP", "SUPPORT"] },
+        "title": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "adminUids": { "type": "array" },
+        "wrappedGroupKeys": { "type": "object" },
+        "supportOwnerUid": { "type": "string" },
+        "disappearingHours": { "type": "integer" },
+        "lastMessagePreview": { "type": "string" },
+        "lastSenderUid": { "type": "string" },
+        "lastSenderIgn": { "type": "string" },
+        "lastMsgType": { "type": "string" },
+        "unreadCounts": { "type": "object" },
+        "typingUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "memberUids", "disappearingHours", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "End-to-end encrypted message inside a DM, Group, or Official FZ Support thread",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "chatType": { "type": "string", "enum": ["DM", "GROUP", "SUPPORT"] },
+        "memberUids": { "type": "array" },
+        "senderUid": { "type": "string" },
+        "senderIgn": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["player", "match_host", "super_admin"] },
+        "msgType": { "type": "string", "enum": ["TEXT", "IMAGE", "VOICE", "MATCH_CARD"] },
+        "ciphertext": { "type": "string" },
+        "iv": { "type": "string" },
+        "mediaCiphertext": { "type": "string" },
+        "mediaDurationMs": { "type": "integer" },
+        "sharedTournamentId": { "type": "string" },
+        "replyToMsgId": { "type": "string" },
+        "replyPreview": { "type": "string" },
+        "reactions": { "type": "object" },
+        "readBy": { "type": "array" },
+        "expiresAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "chatType", "memberUids", "senderUid", "senderIgn", "msgType", "ciphertext", "iv", "createdAt"]
+    },
+    "LuckyVoucher": {
+      "title": "LuckyVoucher",
+      "description": "Free Match Pass voucher earned from 500+ BDT spend milestone or 500-1000 BDT Lucky Spin",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "voucherCode": { "type": "string" },
+        "source": { "type": "string", "enum": ["MILESTONE_500", "LUCKY_SPIN"] },
+        "category": { "type": "string" },
+        "maxEntryFee": { "type": "integer" },
+        "status": { "type": "string", "enum": ["AVAILABLE", "USED"] },
+        "usedTournamentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "usedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "voucherCode", "source", "category", "maxEntryFee", "status", "createdAt"]
+    },
+    "LuckyDrawRecord": {
+      "title": "LuckyDrawRecord",
+      "description": "Idempotent record of a Lucky Draw milestone or spin claim",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "drawType": { "type": "string", "enum": ["MILESTONE_500", "SPIN_TIER"] },
+        "tierIndex": { "type": "integer" },
+        "spendSnapshot": { "type": "integer" },
+        "rewardTitle": { "type": "string" },
+        "voucherId": { "type": "string" },
+        "bonusAmount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "drawType", "tierIndex", "spendSnapshot", "rewardTitle", "voucherId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "Private player profiles" },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRole" }, "description": "Trusted staff roles" },
+    "/wallets/{userId}": { "schema": { "$ref": "#/entities/Wallet" }, "description": "Official FZ Wallets" },
+    "/tournaments/{tournamentId}": { "schema": { "$ref": "#/entities/Tournament" }, "description": "Public tournaments and staff drafts" },
+    "/mode_templates/{category}": { "schema": { "$ref": "#/entities/ModeTemplate" }, "description": "Permanent default rules and prize splits per game mode" },
+    "/victory_claims/{claimId}": { "schema": { "$ref": "#/entities/VictoryClaim" }, "description": "Victory screenshot claims awaiting Admin payout verification" },
+    "/challenges/{challengeId}": { "schema": { "$ref": "#/entities/Challenge" }, "description": "Admin and Player Challenges with 10% platform commission" },
+    "/platform_revenue/{revId}": { "schema": { "$ref": "#/entities/PlatformRevenue" }, "description": "Immutable 10% platform commission ledger" },
+    "/room_vaults/{tournamentId}": { "schema": { "$ref": "#/entities/RoomVault" }, "description": "Locked Room ID and password vault" },
+    "/registrations/{regId}": { "schema": { "$ref": "#/entities/Registration" }, "description": "Match registrations and scorecards" },
+    "/transactions/{txId}": { "schema": { "$ref": "#/entities/Transaction" }, "description": "Wallet ledger and payment queue" },
+    "/payment_proofs/{proofId}": { "schema": { "$ref": "#/entities/PaymentProof" }, "description": "Public anonymized payout proofs" },
+    "/leaderboard/{userId}": { "schema": { "$ref": "#/entities/LeaderboardEntry" }, "description": "Public leaderboard entries with per-mode stats" },
+    "/notifications/{notifId}": { "schema": { "$ref": "#/entities/NotificationItem" }, "description": "Player notifications" },
+    "/guilds/{guildId}": { "schema": { "$ref": "#/entities/Guild" }, "description": "Saved player squad rosters" },
+    "/disputes/{disputeId}": { "schema": { "$ref": "#/entities/Dispute" }, "description": "Anti-cheat and dispute reports" },
+    "/tickets/{ticketId}": { "schema": { "$ref": "#/entities/Ticket" }, "description": "Support tickets" },
+    "/app_settings/{docId}": { "schema": { "$ref": "#/entities/AppSettings" }, "description": "Live payment numbers and app configuration" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable audit logs" },
+    "/tournaments/{tournamentId}/standings/{userId}": { "schema": { "$ref": "#/entities/TournamentStanding" }, "description": "Public live match points table" },
+    "/tournaments/{tournamentId}/chat_messages/{messageId}": { "schema": { "$ref": "#/entities/LobbyChatMessage" }, "description": "Match lobby chat messages for joined players and staff" },
+    "/users/{userId}/mission_claims/{claimId}": { "schema": { "$ref": "#/entities/MissionClaim" }, "description": "One-time mission XP claims" },
+    "/users/{userId}/lucky_vouchers/{voucherId}": { "schema": { "$ref": "#/entities/LuckyVoucher" }, "description": "Free Match Pass vouchers earned via Lucky Draw" },
+    "/users/{userId}/lucky_draws/{drawId}": { "schema": { "$ref": "#/entities/LuckyDrawRecord" }, "description": "Immutable Lucky Draw milestone & spin claim records" },
+    "/player_directory/{userId}": { "schema": { "$ref": "#/entities/PlayerDirectory" }, "description": "Zero-PII player lookup directory for chat" },
+    "/chat_keys/{userId}": { "schema": { "$ref": "#/entities/ChatKeyVault" }, "description": "Owner-only encrypted E2EE key vault" },
+    "/chats/{chatId}": { "schema": { "$ref": "#/entities/ChatThread" }, "description": "E2EE direct, group & support threads" },
+    "/chats/{chatId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "End-to-end encrypted chat messages" },
+    "/promo_codes/{code}": { "schema": { "$ref": "#/entities/PromoCode" }, "description": "Bonus promo codes" },
+    "/promo_redemptions/{redemptionId}": { "schema": { "$ref": "#/entities/PromoRedemption" }, "description": "One-time promo code redemptions" },
+    "/used_trx_ids/{trxId}": { "schema": { "$ref": "#/entities/UsedTrxId" }, "description": "Duplicate TrxID guard" }
+  }
+}

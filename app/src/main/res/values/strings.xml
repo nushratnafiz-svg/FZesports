@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">FZ Esports</string>
+    <string name="brand_full_name">Fire Zone Esport</string>
+    <string name="brand_logo_desc">FZ Esports flame shield logo</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_matches">Matches</string>
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_profile">Profile</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="error_auth_cancelled">Sign-in was cancelled. Please select an account to continue.</string>
+    <string name="error_missing_client_id">Google Sign-In configuration missing.</string>
+</resources>

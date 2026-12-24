@@ -1,0 +1,138 @@
+name: Build & Release fzespots.apk
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+    paths-ignore:
+      - "version.json"
+      - "fzespots.apk"
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build fzespots.apk
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore signing keystore (keeps updates compatible)
+        run: |
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > debug.keystore
+            echo "Restored keystore from GitHub secret."
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Restored consistent debug.keystore from debug.keystore.base64."
+          else
+            echo "::warning::No debug.keystore.base64 found; generating fallback keystore."
+            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
+      - name: Build fzespots.apk
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Prepare fzespots.apk and version.json
+        id: meta
+        run: |
+          APK_SRC=$(find app/build/outputs/apk -name "*.apk" | head -n 1)
+          if [ -z "$APK_SRC" ]; then
+            echo "No APK found!"
+            exit 1
+          fi
+          cp "$APK_SRC" fzespots.apk
+          SHA256=$(sha256sum fzespots.apk | awk '{print $1}')
+          SIZE_BYTES=$(stat -c%s fzespots.apk)
+
+          VERSION_CODE=$(grep -E "versionCode\s*=" app/build.gradle.kts | head -n 1 | grep -oE "[0-9]+")
+          VERSION_NAME=$(grep -E "versionName\s*=" app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=${VERSION_CODE:-1}
+          VERSION_NAME=${VERSION_NAME:-1.0}
+          UPDATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          RELEASE_TAG="latest"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RELEASE_TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/fzespots.apk"
+          if [ "$RELEASE_TAG" = "latest" ]; then
+            DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/fzespots.apk"
+          fi
+          COMMIT_MSG=$(git log -1 --pretty=%s | tr -d '"\\')
+
+          cat <<EOF > version.json
+          {
+            "appName": "FZ Esports",
+            "packageName": "com.aistudio.fzesports.kqwzxm",
+            "apkFile": "fzespots.apk",
+            "versionCode": ${VERSION_CODE},
+            "versionName": "${VERSION_NAME}",
+            "downloadUrl": "${DOWNLOAD_URL}",
+            "sha256": "${SHA256}",
+            "sizeBytes": ${SIZE_BYTES},
+            "forceUpdate": false,
+            "releaseNotesEn": "${COMMIT_MSG}",
+            "releaseNotesBn": "নতুন ভার্সন v${VERSION_NAME} রিলিজ হয়েছে — বাগ ফিক্স ও নতুন ফিচার।",
+            "updatedAt": "${UPDATED_AT}"
+          }
+          EOF
+
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=${SIZE_BYTES}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          cat version.json
+
+      - name: Upload fzespots.apk workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fzespots-apk
+          path: |
+            fzespots.apk
+            version.json
+          retention-days: 90
+
+      - name: Publish GitHub Release with fzespots.apk
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.release_tag }}
+          name: FZ Esports v${{ steps.meta.outputs.version_name }} (Build ${{ steps.meta.outputs.version_code }})
+          make_latest: "true"
+          body: |
+            **FZ Esports Android APK (`fzespots.apk`)**
+
+            - versionCode: ${{ steps.meta.outputs.version_code }}
+            - versionName: ${{ steps.meta.outputs.version_name }}
+            - sha256: ${{ steps.meta.outputs.sha256 }}
+            - Size: ${{ steps.meta.outputs.size_bytes }} bytes
+
+            Players with auto-update enabled will automatically receive this update in-app.
+          files: |
+            fzespots.apk
+            version.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
