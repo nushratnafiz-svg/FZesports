@@ -341,6 +341,8 @@ private fun AuthenticatedAppShell(
     val luckyVouchers by vm.luckyVouchers.collectAsStateWithLifecycle()
     val luckyDraws by vm.luckyDraws.collectAsStateWithLifecycle()
     val e2eeReady by vm.e2eeReady.collectAsStateWithLifecycle()
+    val isSendingChat by vm.isSendingChat.collectAsStateWithLifecycle()
+    val chatSendError by vm.chatSendError.collectAsStateWithLifecycle()
     val availableVouchersCount = remember(luckyVouchers) { luckyVouchers.count { it.status == "AVAILABLE" } }
     val sfxEvent by vm.sfxEvent.collectAsStateWithLifecycle()
     val isOnline by vm.isOnline.collectAsStateWithLifecycle()
@@ -623,6 +625,10 @@ private fun AuthenticatedAppShell(
                                     supportThreads = supportThreads,
                                     playerDirectory = playerDirectory,
                                     settings = settings,
+                                    e2eeReady = e2eeReady,
+                                    isSendingChat = isSendingChat,
+                                    chatSendError = chatSendError,
+                                    onClearChatSendError = vm::clearChatSendError,
                                     observeChatMessages = vm::observeE2EMessages,
                                     decryptChatText = vm::decryptChatText,
                                     decryptChatMedia = vm::decryptChatMedia,
@@ -630,6 +636,7 @@ private fun AuthenticatedAppShell(
                                     onSendSupportMessage = { thread, type, text, bytes, dur, tourId, replyId, replyPrev, done ->
                                         vm.sendE2EMessage(thread, type, text, bytes, dur, tourId, replyId, replyPrev, done)
                                     },
+                                    onDeleteSupportMessage = { chatId, msg -> vm.deleteChatMessage(chatId, msg.id) },
                                     onToggleSupportReaction = vm::toggleChatReaction,
                                     onMarkSupportRead = vm::markChatThreadRead,
                                     onSetSupportDisappearing = vm::setChatDisappearingHours,
@@ -763,6 +770,9 @@ private fun AuthenticatedAppShell(
                                 tournaments = tournaments,
                                 initialThreadId = ov.initialThreadId,
                                 isBusy = isBusy,
+                                isSending = isSendingChat,
+                                sendError = chatSendError,
+                                onClearSendError = vm::clearChatSendError,
                                 observeMessages = vm::observeE2EMessages,
                                 decryptText = vm::decryptChatText,
                                 decryptMedia = vm::decryptChatMedia,
@@ -772,6 +782,7 @@ private fun AuthenticatedAppShell(
                                 onSendMessage = { thread, type, text, bytes, dur, tourId, replyId, replyPrev, done ->
                                     vm.sendE2EMessage(thread, type, text, bytes, dur, tourId, replyId, replyPrev, done)
                                 },
+                                onDeleteMessage = { chatId, msg -> vm.deleteChatMessage(chatId, msg.id) },
                                 onToggleReaction = vm::toggleChatReaction,
                                 onMarkRead = vm::markChatThreadRead,
                                 onSetDisappearingHours = vm::setChatDisappearingHours,

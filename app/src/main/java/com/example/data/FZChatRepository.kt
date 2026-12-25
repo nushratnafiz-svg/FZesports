@@ -23,11 +23,13 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         uid: String,
         ign: String,
         ffUid: String,
-        role: String
+        role: String,
+        forceRefresh: Boolean = false
     ): Result<FZE2ECryptoEngine.IdentityKeyPair> = runCatching {
+        val safeIgn = ign.trim().ifBlank { "FZ Player" }.take(40)
+        val safeFfUid = ffUid.trim().ifBlank { "10000" }.take(20)
         val existing = cachedPair
-        if (existing != null) {
-            upsertDirectoryEntry(uid, ign, ffUid, role, existing.publicKeyB64, online = true)
+        if (existing != null && !forceRefresh) {
             return@runCatching existing
         }
 
@@ -56,7 +58,7 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         }
 
         cachedPair = resolved
-        upsertDirectoryEntry(uid, ign, ffUid, role, resolved.publicKeyB64, online = true)
+        upsertDirectoryEntry(uid, safeIgn, safeFfUid, role, resolved.publicKeyB64, online = true)
         resolved
     }.onFailure { if (it is CancellationException) throw it }
 
@@ -68,14 +70,16 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         publicKeyB64: String? = cachedPair?.publicKeyB64,
         online: Boolean = true
     ) {
-        if (uid.isBlank() || ign.isBlank() || ffUid.isBlank()) return
+        if (uid.isBlank()) return
+        val safeIgn = ign.trim().ifBlank { "FZ Player" }.take(40)
+        val safeFfUid = ffUid.trim().ifBlank { "10000" }.take(20)
         runCatching {
             val payload = hashMapOf<String, Any>(
                 "userId" to uid,
-                "ign" to ign.take(40),
-                "ignLower" to ign.trim().lowercase(Locale.ROOT).take(40),
-                "ffUid" to ffUid.take(20),
-                "role" to role,
+                "ign" to safeIgn,
+                "ignLower" to safeIgn.lowercase(Locale.ROOT).take(40),
+                "ffUid" to safeFfUid,
+                "role" to role.ifBlank { "player" },
                 "online" to online,
                 "lastSeenAt" to FieldValue.serverTimestamp()
             )
@@ -85,6 +89,18 @@ class FZChatRepository(private val db: FirebaseFirestore) {
             db.collection("player_directory").document(uid).set(payload, SetOptions.merge()).await()
         }
     }
+
+    suspend fun fetchPeerDirectoryEntry(peerUid: String): PlayerDirectoryEntry? = runCatching {
+        if (peerUid.isBlank()) return@runCatching null
+        val snap = db.collection("player_directory").document(peerUid).get().await()
+        snap.toObject(PlayerDirectoryEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+    }.getOrNull()
+
+    suspend fun fetchChatThread(chatId: String): ChatThread? = runCatching {
+        if (chatId.isBlank()) return@runCatching null
+        val snap = db.collection("chats").document(chatId).get().await()
+        snap.toObject(ChatThread::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+    }.getOrNull()
 
     fun observePlayerDirectory(): Flow<List<PlayerDirectoryEntry>> =
         db.collection("player_directory")
@@ -167,38 +183,31 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         myRole: String,
         directory: List<PlayerDirectoryEntry>
     ): Result<String> = runCatching {
-        val pair = ensureIdentityBootstrapped(myUid, myIgn, myFfUid, myRole).getOrThrow()
+        val safeIgn = myIgn.trim().ifBlank { "FZ Player" }.take(40)
+        // Best-effort identity bootstrap — never block Support Chat creation if vault sync is slow
+        runCatching { ensureIdentityBootstrapped(myUid, safeIgn, myFfUid, myRole) }
         val chatId = "support_$myUid".take(120)
         val ref = db.collection("chats").document(chatId)
         val snap = ref.get().await()
-        val staffEntries = directory.filter {
-            it.role in listOf("super_admin", "match_host") && it.publicKeyB64.isNotBlank()
-        }
+        val staffUids = directory
+            .filter { it.role in listOf("super_admin", "match_host") }
+            .map { it.userId.ifBlank { it.id } }
+            .filter { it.isNotBlank() }
         if (!snap.exists()) {
-            val roomKey = FZE2ECryptoEngine.generateRoomAesKey()
-            val wrapped = mutableMapOf<String, String>()
-            FZE2ECryptoEngine.wrapRoomKeyForMember(roomKey, pair, pair.publicKeyB64, chatId)?.let {
-                wrapped[myUid] = it
-            }
-            staffEntries.forEach { staff ->
-                val sUid = staff.userId.ifBlank { staff.id }
-                FZE2ECryptoEngine.wrapRoomKeyForMember(roomKey, pair, staff.publicKeyB64, chatId)?.let {
-                    wrapped[sUid] = it
-                }
-            }
-            val members = (listOf(myUid) + staffEntries.map { it.userId.ifBlank { it.id } }).distinct().take(50)
+            val members = (listOf(myUid) + staffUids).distinct().take(50)
+            val safeTitle = "FZ Official Support • $safeIgn".take(80)
             ref.set(
                 mapOf(
                     "type" to "SUPPORT",
-                    "title" to "FZ Official Support • $myIgn",
+                    "title" to safeTitle,
                     "memberUids" to members,
                     "adminUids" to listOf(myUid),
-                    "wrappedGroupKeys" to wrapped,
+                    "wrappedGroupKeys" to emptyMap<String, String>(),
                     "supportOwnerUid" to myUid,
                     "disappearingHours" to 0L,
-                    "lastMessagePreview" to "E2EE Official Support active",
+                    "lastMessagePreview" to "Official Support active • Tap to chat",
                     "lastSenderUid" to myUid,
-                    "lastSenderIgn" to myIgn.take(40),
+                    "lastSenderIgn" to safeIgn,
                     "lastMsgType" to "TEXT",
                     "unreadCounts" to mapOf(myUid to 0L),
                     "typingUids" to emptyList<String>(),
@@ -206,16 +215,17 @@ class FZChatRepository(private val db: FirebaseFirestore) {
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
-        } else if (myUid !in (snap.toObject(ChatThread::class.java)?.memberUids.orEmpty())) {
-            // Staff opening an unjoined player's support chat
-            val existing = snap.toObject(ChatThread::class.java)
-            val updatedMembers = ((existing?.memberUids.orEmpty()) + myUid).distinct().take(50)
-            ref.update(
-                mapOf(
-                    "memberUids" to updatedMembers,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+        } else {
+            val existing = snap.toObject(ChatThread::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            if (existing != null && myUid !in existing.memberUids) {
+                val updatedMembers = (existing.memberUids + myUid).distinct().take(50)
+                ref.update(
+                    mapOf(
+                        "memberUids" to updatedMembers,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
         }
         chatId
     }.onFailure { if (it is CancellationException) throw it }
@@ -231,11 +241,12 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         val cleanTitle = title.trim()
         require(cleanTitle.length in 2..80) { "Enter a group name (2–80 characters)." }
         require(members.isNotEmpty()) { "Select at least 1 squad member." }
-        val pair = ensureIdentityBootstrapped(myUid, myIgn, myFfUid, myRole).getOrThrow()
+        val safeIgn = myIgn.trim().ifBlank { "FZ Player" }.take(40)
+        val pair = ensureIdentityBootstrapped(myUid, safeIgn, myFfUid, myRole).getOrThrow()
 
         val ref = db.collection("chats").document()
         val chatId = ref.id
-        val allUids = (listOf(myUid) + members.map { it.userId.ifBlank { it.id } }).distinct().take(50)
+        val allUids = (listOf(myUid) + members.map { it.userId.ifBlank { it.id } }).filter { it.isNotBlank() }.distinct().take(50)
         val roomKey = FZE2ECryptoEngine.generateRoomAesKey()
         val wrapped = mutableMapOf<String, String>()
         FZE2ECryptoEngine.wrapRoomKeyForMember(roomKey, pair, pair.publicKeyB64, chatId)?.let {
@@ -243,7 +254,7 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         }
         members.forEach { m ->
             val mUid = m.userId.ifBlank { m.id }
-            if (m.publicKeyB64.isNotBlank()) {
+            if (mUid.isNotBlank() && m.publicKeyB64.isNotBlank()) {
                 FZE2ECryptoEngine.wrapRoomKeyForMember(roomKey, pair, m.publicKeyB64, chatId)?.let {
                     wrapped[mUid] = it
                 }
@@ -253,14 +264,14 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         ref.set(
             mapOf(
                 "type" to "GROUP",
-                "title" to cleanTitle,
+                "title" to cleanTitle.take(80),
                 "memberUids" to allUids,
                 "adminUids" to listOf(myUid),
                 "wrappedGroupKeys" to wrapped,
                 "disappearingHours" to 0L,
-                "lastMessagePreview" to "$myIgn created group",
+                "lastMessagePreview" to "$safeIgn created group".take(200),
                 "lastSenderUid" to myUid,
-                "lastSenderIgn" to myIgn.take(40),
+                "lastSenderIgn" to safeIgn,
                 "lastMsgType" to "TEXT",
                 "unreadCounts" to unread,
                 "typingUids" to emptyList<String>(),
@@ -276,30 +287,54 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         myUid: String,
         directory: List<PlayerDirectoryEntry>
     ): SecretKey? {
-        val pair = cachedPair ?: return null
         return when (thread.type) {
+            "SUPPORT" -> {
+                // Single unified per-thread encrypted channel key so EVERY player AND EVERY admin/host
+                // (even newly promoted staff) can always send & read Official Support messages seamlessly.
+                val owner = thread.supportOwnerUid.ifBlank {
+                    if (thread.id.startsWith("support_")) thread.id.removePrefix("support_")
+                    else thread.memberUids.firstOrNull().orEmpty()
+                }
+                if (owner.isNotBlank()) FZE2ECryptoEngine.deriveSupportBootstrapKey(owner, thread.id) else null
+            }
             "DM" -> {
+                val pair = cachedPair ?: return null
                 val peerUid = thread.memberUids.firstOrNull { it != myUid } ?: myUid
                 val peerPub = directory.firstOrNull { it.userId == peerUid || it.id == peerUid }?.publicKeyB64.orEmpty()
                 if (peerPub.isBlank()) null
                 else FZE2ECryptoEngine.deriveDmKey(pair.privateKeyB64, peerPub, thread.id)
             }
             "GROUP" -> {
+                val pair = cachedPair ?: return null
                 val wrapped = thread.wrappedGroupKeys[myUid].orEmpty()
                 if (wrapped.isNotBlank()) FZE2ECryptoEngine.unwrapRoomKeyForSelf(wrapped, pair.privateKeyB64, thread.id)
                 else null
             }
-            "SUPPORT" -> {
-                val wrapped = thread.wrappedGroupKeys[myUid].orEmpty()
-                if (wrapped.isNotBlank()) {
-                    FZE2ECryptoEngine.unwrapRoomKeyForSelf(wrapped, pair.privateKeyB64, thread.id)
-                } else {
-                    val owner = thread.supportOwnerUid.ifBlank { thread.memberUids.firstOrNull().orEmpty() }
-                    if (owner.isNotBlank()) FZE2ECryptoEngine.deriveSupportBootstrapKey(owner, thread.id) else null
-                }
-            }
             else -> null
         }
+    }
+
+    /**
+     * Returns candidate AES keys for decrypting messages (handles legacy SUPPORT wrapped keys
+     * seamlessly alongside the unified Support channel key).
+     */
+    fun resolveCandidateDecryptKeys(
+        thread: ChatThread,
+        myUid: String,
+        directory: List<PlayerDirectoryEntry>
+    ): List<SecretKey> {
+        val keys = mutableListOf<SecretKey>()
+        resolveChatAesKey(thread, myUid, directory)?.let { keys.add(it) }
+        if (thread.type == "SUPPORT") {
+            val pair = cachedPair
+            val wrapped = thread.wrappedGroupKeys[myUid].orEmpty()
+            if (pair != null && wrapped.isNotBlank()) {
+                FZE2ECryptoEngine.unwrapRoomKeyForSelf(wrapped, pair.privateKeyB64, thread.id)?.let {
+                    keys.add(it)
+                }
+            }
+        }
+        return keys
     }
 
     suspend fun sendEncryptedMessage(
@@ -317,9 +352,41 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         replyToMsgId: String = "",
         replyPreview: String = ""
     ): Result<Unit> = runCatching {
-        ensureIdentityBootstrapped(myUid, myIgn, myFfUid, myRole).getOrThrow()
-        val key = resolveChatAesKey(thread, myUid, directory)
-            ?: throw IllegalStateException("Syncing E2EE keys with recipient. Ensure both players opened the app at least once.")
+        val safeIgn = myIgn.trim().ifBlank { "FZ Player" }.take(40)
+        val safeRole = myRole.ifBlank { "player" }
+
+        // Only bootstrap identity keys for DM/GROUP (SUPPORT uses unified per-thread channel key)
+        if (thread.type != "SUPPORT" && cachedPair == null) {
+            ensureIdentityBootstrapped(myUid, safeIgn, myFfUid, safeRole).getOrThrow()
+        }
+
+        // Resolve encryption key — with direct Firestore fallback for freshly synced DM/GROUP keys
+        var activeThread = thread
+        var key = resolveChatAesKey(activeThread, myUid, directory)
+        if (key == null && activeThread.type == "DM") {
+            val peerUid = activeThread.memberUids.firstOrNull { it != myUid }.orEmpty()
+            val freshPeer = fetchPeerDirectoryEntry(peerUid)
+            if (freshPeer != null && freshPeer.publicKeyB64.isNotBlank()) {
+                val pair = cachedPair ?: ensureIdentityBootstrapped(myUid, safeIgn, myFfUid, safeRole).getOrThrow()
+                key = FZE2ECryptoEngine.deriveDmKey(pair.privateKeyB64, freshPeer.publicKeyB64, activeThread.id)
+            }
+        } else if (key == null && activeThread.type == "GROUP") {
+            val freshThread = fetchChatThread(activeThread.id)
+            if (freshThread != null) {
+                activeThread = freshThread
+                key = resolveChatAesKey(activeThread, myUid, directory)
+            }
+        }
+
+        if (key == null) {
+            throw IllegalStateException(
+                if (activeThread.type == "DM") {
+                    "This player hasn't opened Chat Hub yet to sync encryption keys. Try again after they open the app, or contact Admin Support."
+                } else {
+                    "Encryption key isn't synced for your account in this group yet. Ask a group admin to re-add you."
+                }
+            )
+        }
 
         val bodyText = plainText.trim().ifBlank {
             when (msgType) {
@@ -334,23 +401,23 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         val sealedText = FZE2ECryptoEngine.encryptText(key, bodyText.take(2500))
         val sealedMedia = if (mediaBytes != null && mediaBytes.isNotEmpty()) {
             val enc = FZE2ECryptoEngine.encryptMediaAttachment(key, mediaBytes)
-            require(enc.length <= 450_000) { "Attachment exceeds encrypted payload limit." }
+            require(enc.length <= 450_000) { "Attachment is too large. Try a smaller photo or shorter voice clip." }
             enc
         } else ""
 
-        val expiresAt = if (thread.disappearingHours > 0L) {
-            System.currentTimeMillis() + thread.disappearingHours * 3_600_000L
+        val expiresAt = if (activeThread.disappearingHours > 0L) {
+            System.currentTimeMillis() + activeThread.disappearingHours * 3_600_000L
         } else 0L
 
-        val members = (thread.memberUids + myUid).distinct().take(50)
-        val msgRef = db.collection("chats").document(thread.id).collection("messages").document()
+        val members = (activeThread.memberUids + myUid).filter { it.isNotBlank() }.distinct().take(50)
+        val msgRef = db.collection("chats").document(activeThread.id).collection("messages").document()
         val msgMap = hashMapOf<String, Any>(
-            "chatId" to thread.id,
-            "chatType" to thread.type,
+            "chatId" to activeThread.id,
+            "chatType" to activeThread.type,
             "memberUids" to members,
             "senderUid" to myUid,
-            "senderIgn" to myIgn.ifBlank { "FZ Player" }.take(40),
-            "senderRole" to myRole,
+            "senderIgn" to safeIgn,
+            "senderRole" to safeRole,
             "msgType" to msgType,
             "ciphertext" to sealedText.ciphertextB64,
             "iv" to sealedText.ivB64,
@@ -365,13 +432,14 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         if (replyToMsgId.isNotBlank()) msgMap["replyToMsgId"] = replyToMsgId
         if (replyPreview.isNotBlank()) msgMap["replyPreview"] = replyPreview.take(180)
 
-        val previewLabel = when (msgType) {
-            "IMAGE" -> "Photo (Encrypted)"
-            "VOICE" -> "Voice note (Encrypted)"
-            "MATCH_CARD" -> "Shared match card"
+        val previewLabel = when {
+            msgType == "IMAGE" -> "Photo"
+            msgType == "VOICE" -> "Voice note"
+            msgType == "MATCH_CARD" -> "Shared match card"
+            activeThread.type == "SUPPORT" -> bodyText.take(90)
             else -> "Encrypted message"
-        }
-        val nextUnread = thread.unreadCounts.toMutableMap()
+        }.take(200)
+        val nextUnread = activeThread.unreadCounts.toMutableMap()
         members.forEach { uid ->
             nextUnread[uid] = if (uid == myUid) 0L else ((nextUnread[uid] ?: 0L) + 1L)
         }
@@ -379,19 +447,25 @@ class FZChatRepository(private val db: FirebaseFirestore) {
         val batch = db.batch()
         batch.set(msgRef, msgMap)
         batch.update(
-            db.collection("chats").document(thread.id),
+            db.collection("chats").document(activeThread.id),
             mapOf(
                 "memberUids" to members,
                 "lastMessagePreview" to previewLabel,
                 "lastSenderUid" to myUid,
-                "lastSenderIgn" to myIgn.ifBlank { "FZ Player" }.take(40),
+                "lastSenderIgn" to safeIgn,
                 "lastMsgType" to msgType,
                 "unreadCounts" to nextUnread,
-                "typingUids" to thread.typingUids.filter { it != myUid },
+                "typingUids" to activeThread.typingUids.filter { it != myUid },
                 "updatedAt" to FieldValue.serverTimestamp()
             )
         )
         batch.commit().await()
+        Unit
+    }.onFailure { if (it is CancellationException) throw it }
+
+    suspend fun deleteMessage(chatId: String, messageId: String): Result<Unit> = runCatching {
+        db.collection("chats").document(chatId).collection("messages").document(messageId)
+            .delete().await()
         Unit
     }.onFailure { if (it is CancellationException) throw it }
 

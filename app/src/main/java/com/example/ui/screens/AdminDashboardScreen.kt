@@ -117,6 +117,7 @@ import com.example.ui.theme.AlertRed
 import com.example.ui.theme.CreamWhite
 import com.example.ui.theme.EmeraldGreen
 import com.example.ui.theme.FZTabularStyle
+import com.example.ui.theme.FZTheme
 import com.example.ui.theme.FlameOrange
 import com.example.ui.theme.LiveCyan
 import com.example.ui.theme.MoltenGold
@@ -180,11 +181,16 @@ fun AdminDashboardScreen(
     supportThreads: List<ChatThread> = emptyList(),
     playerDirectory: List<PlayerDirectoryEntry> = emptyList(),
     settings: AppSettings,
+    e2eeReady: Boolean = true,
+    isSendingChat: Boolean = false,
+    chatSendError: String? = null,
+    onClearChatSendError: () -> Unit = {},
     observeChatMessages: (String) -> Flow<List<ChatMessage>> = { emptyFlow() },
     decryptChatText: (ChatThread, ChatMessage) -> String = { _, m -> m.ciphertext },
     decryptChatMedia: (ChatThread, ChatMessage) -> ByteArray? = { _, _ -> null },
     onOpenSupportThreadForStaff: (ChatThread, (String) -> Unit) -> Unit = { t, done -> done(t.id) },
     onSendSupportMessage: (ChatThread, String, String, ByteArray?, Long, String, String, String, () -> Unit) -> Unit = { _, _, _, _, _, _, _, _, d -> d() },
+    onDeleteSupportMessage: (String, ChatMessage) -> Unit = { _, _ -> },
     onToggleSupportReaction: (String, ChatMessage, String) -> Unit = { _, _, _ -> },
     onMarkSupportRead: (ChatThread, List<ChatMessage>) -> Unit = { _, _ -> },
     onSetSupportDisappearing: (String, Long) -> Unit = { _, _ -> },
@@ -243,18 +249,26 @@ fun AdminDashboardScreen(
             directory = playerDirectory,
             tournaments = tournaments,
             messages = supportMsgs,
+            e2eeReady = e2eeReady,
+            isSending = isSendingChat,
+            sendError = chatSendError,
+            onClearSendError = onClearChatSendError,
             decryptText = { msg -> decryptChatText(activeSupportThread, msg) },
             decryptMedia = { msg -> decryptChatMedia(activeSupportThread, msg) },
             onSendMessage = { type, text, bytes, dur, tourId, replyId, replyPrev, done ->
                 onSendSupportMessage(activeSupportThread, type, text, bytes, dur, tourId, replyId, replyPrev, done)
             },
+            onDeleteMessage = { msg -> onDeleteSupportMessage(activeSupportThread.id, msg) },
             onToggleReaction = { msg, emoji -> onToggleSupportReaction(activeSupportThread.id, msg, emoji) },
             onSetDisappearingHours = { hrs -> onSetSupportDisappearing(activeSupportThread.id, hrs) },
             onSetTyping = { typing -> onSetSupportTyping(activeSupportThread, typing) },
             onAddGroupMember = {},
             onOpenMatch = onOpenMatch,
             onShowToast = { msg, _ -> onToastMessage(msg) },
-            onBack = { activeSupportThreadId = null }
+            onBack = {
+                onClearChatSendError()
+                activeSupportThreadId = null
+            }
         )
         return
     }
@@ -861,19 +875,64 @@ private fun AdminSupportInboxPanel(
     isBangla: Boolean,
     onOpenThread: (ChatThread) -> Unit
 ) {
+    var filterUnread by remember { mutableStateOf(false) }
+    val totalUnread = remember(threads, currentUserId) {
+        threads.sumOf { (it.unreadCounts[currentUserId] ?: 0L).coerceAtLeast(0L) }.toInt()
+    }
+    val visibleThreads = remember(threads, filterUnread, currentUserId) {
+        if (filterUnread) threads.filter { (it.unreadCounts[currentUserId] ?: 0L) > 0L } else threads
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (threads.isEmpty()) {
+        if (threads.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (!filterUnread) EmeraldGreen.copy(alpha = 0.2f) else FZTheme.palette.surfaceElevated,
+                    border = BorderStroke(1.dp, if (!filterUnread) EmeraldGreen else SlateBorder),
+                    modifier = Modifier.height(48.dp).clickable { filterUnread = false }
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            bi(isBangla, "সব (${threads.size})", "All (${threads.size})"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = if (!filterUnread) EmeraldGreen else MutedGray
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (filterUnread) MoltenGold.copy(alpha = 0.2f) else FZTheme.palette.surfaceElevated,
+                    border = BorderStroke(1.dp, if (filterUnread) MoltenGold else SlateBorder),
+                    modifier = Modifier.height(48.dp).clickable { filterUnread = true }
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            bi(isBangla, "অপঠিত ($totalUnread)", "Unread ($totalUnread)"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = if (filterUnread) MoltenGold else MutedGray
+                        )
+                    }
+                }
+            }
+        }
+        if (visibleThreads.isEmpty()) {
             EmptyStateView(
-                title = bi(isBangla, "কোনো সাপোর্ট চ্যাট নেই", "No Support Chats Yet"),
+                title = if (filterUnread) bi(isBangla, "সব মেসেজ পড়া হয়েছে!", "All Caught Up!")
+                else bi(isBangla, "কোনো সাপোর্ট চ্যাট নেই", "No Support Chats Yet"),
                 subtitle = bi(
                     isBangla,
-                    "প্লেয়াররা Chat Hub থেকে লাইভ সাপোর্টে মেসেজ করলে এখানে E2EE চ্যাট দেখাবে।",
-                    "Player E2EE chats to Official Support will appear here in real time."
+                    "প্লেয়াররা Chat Hub থেকে লাইভ সাপোর্টে মেসেজ করলে এখানে দেখাবে।",
+                    "Player chats to Official Support will appear here in real time."
                 ),
                 icon = Icons.Rounded.SupportAgent
             )
         } else {
-            threads.forEach { thread ->
+            visibleThreads.forEach { thread ->
                 val unread = (thread.unreadCounts[currentUserId] ?: 0L).toInt()
                 val ownerEntry = directory.firstOrNull { it.userId == thread.supportOwnerUid }
                 val playerName = ownerEntry?.ign?.ifBlank { thread.title } ?: thread.title.ifBlank { "Player" }

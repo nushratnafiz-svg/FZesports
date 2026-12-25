@@ -90,6 +90,9 @@ fun ChatHubScreen(
     tournaments: List<Tournament>,
     initialThreadId: String? = null,
     isBusy: Boolean,
+    isSending: Boolean = false,
+    sendError: String? = null,
+    onClearSendError: () -> Unit = {},
     observeMessages: (String) -> Flow<List<ChatMessage>>,
     decryptText: (ChatThread, ChatMessage) -> String,
     decryptMedia: (ChatThread, ChatMessage) -> ByteArray?,
@@ -97,6 +100,7 @@ fun ChatHubScreen(
     onOpenSupport: ((String) -> Unit) -> Unit,
     onCreateGroup: (String, List<PlayerDirectoryEntry>, (String) -> Unit) -> Unit,
     onSendMessage: (ChatThread, String, String, ByteArray?, Long, String, String, String, () -> Unit) -> Unit,
+    onDeleteMessage: (String, ChatMessage) -> Unit = { _, _ -> },
     onToggleReaction: (String, ChatMessage, String) -> Unit,
     onMarkRead: (ChatThread, List<ChatMessage>) -> Unit,
     onSetDisappearingHours: (String, Long) -> Unit,
@@ -130,18 +134,26 @@ fun ChatHubScreen(
             directory = directory,
             tournaments = tournaments,
             messages = messages,
+            e2eeReady = e2eeReady,
+            isSending = isSending,
+            sendError = sendError,
+            onClearSendError = onClearSendError,
             decryptText = { msg -> decryptText(activeThread, msg) },
             decryptMedia = { msg -> decryptMedia(activeThread, msg) },
             onSendMessage = { type, text, bytes, dur, tourId, replyId, replyPrev, done ->
                 onSendMessage(activeThread, type, text, bytes, dur, tourId, replyId, replyPrev, done)
             },
+            onDeleteMessage = { msg -> onDeleteMessage(activeThread.id, msg) },
             onToggleReaction = { msg, emoji -> onToggleReaction(activeThread.id, msg, emoji) },
             onSetDisappearingHours = { hrs -> onSetDisappearingHours(activeThread.id, hrs) },
             onSetTyping = { typing -> onSetTyping(activeThread, typing) },
             onAddGroupMember = { peer -> onAddGroupMember(activeThread, peer) },
             onOpenMatch = onOpenMatch,
             onShowToast = onShowToast,
-            onBack = { activeThreadId = null }
+            onBack = {
+                onClearSendError()
+                activeThreadId = null
+            }
         )
         return
     }
@@ -283,11 +295,11 @@ fun ChatHubScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Pinned Official FZ Support Thread
+            // Pinned Official FZ Support Thread — Open to EVERY player
             item {
                 val supUnread = (supportThread?.unreadCounts?.get(currentUserId) ?: 0L).toInt()
                 FZCard(
-                    borderColor = LiveCyan.copy(alpha = 0.6f),
+                    borderColor = LiveCyan.copy(alpha = 0.7f),
                     containerColor = Color(0xFF0E1B24),
                     onClick = {
                         if (supportThread != null) {
@@ -301,35 +313,54 @@ fun ChatHubScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(LiveCyan.copy(alpha = 0.18f))
                                 .border(1.5.dp, LiveCyan, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.SupportAgent, contentDescription = null, tint = LiveCyan, modifier = Modifier.size(24.dp))
+                            Icon(Icons.Rounded.SupportAgent, contentDescription = null, tint = LiveCyan, modifier = Modifier.size(25.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Rounded.PushPin, contentDescription = null, tint = MoltenGold, modifier = Modifier.size(13.dp))
                                 Text(
                                     bi(bn, "FZ অফিশিয়াল অ্যাডমিন সাপোর্ট", "FZ Official Admin Support"),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = palette.textPrimary
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = EmeraldGreen.copy(alpha = 0.2f),
+                                    border = BorderStroke(1.dp, EmeraldGreen.copy(alpha = 0.55f))
+                                ) {
+                                    Text(
+                                        bi(bn, "লাইভ", "LIVE"),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = EmeraldGreen
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
                             Text(
                                 supportThread?.lastMessagePreview?.ifBlank {
-                                    bi(bn, "সরাসরি অ্যাডমিনের সাথে এনক্রিপ্টেড লাইভ সাপোর্ট চ্যাট", "Encrypted live chat directly with FZ Admin team")
-                                } ?: bi(bn, "সরাসরি অ্যাডমিনের সাথে এনক্রিপ্টেড লাইভ সাপোর্ট চ্যাট", "Encrypted live chat directly with FZ Admin team"),
+                                    bi(bn, "সব প্লেয়ার সরাসরি অ্যাডমিনের সাথে চ্যাট করতে পারবেন", "Live support open to every player • Tap to chat")
+                                } ?: bi(bn, "সব প্লেয়ার সরাসরি অ্যাডমিনের সাথে চ্যাট করতে পারবেন", "Live support open to every player • Tap to chat"),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = LiveCyan.copy(alpha = 0.85f),
+                                color = LiveCyan.copy(alpha = 0.9f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         if (supUnread > 0) {
+                            Spacer(Modifier.width(6.dp))
                             Box(
                                 modifier = Modifier.size(24.dp).clip(CircleShape).background(palette.primary),
                                 contentAlignment = Alignment.Center

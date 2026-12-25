@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SportsMma
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -1614,6 +1615,22 @@ fun SettingsScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(bi(bn, "নতুন আপডেট চেক করুন", "Check for Updates"), color = LiveCyan, fontWeight = FontWeight.Bold)
                         }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Rounded.VerifiedUser, contentDescription = null, tint = EmeraldGreen, modifier = Modifier.size(15.dp))
+                        Text(
+                            bi(
+                                bn,
+                                "ইনস্টলের সময় Play Protect দেখালে \"Install anyway\" চাপুন — অফিশিয়াল SHA-256 যাচাইকৃত APK।",
+                                "If Play Protect prompts on direct update, tap \"Install anyway\" — official verified APK."
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = p.textMuted
+                        )
                     }
                 }
             }

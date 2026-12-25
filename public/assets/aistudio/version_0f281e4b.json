@@ -1,0 +1,14 @@
+{
+  "appName": "FZ Esports",
+  "packageName": "com.aistudio.fzesports.kqwzxm",
+  "apkFile": "fzesports.apk",
+  "versionCode": 1,
+  "versionName": "1.0",
+  "downloadUrl": "https://github.com/nushratnafiz-svg/FZesports/releases/latest/download/fzesports.apk",
+  "sha256": "0ed10a99634144929627a1eff2525f1d70ed9c3899a0f298c48d523f8ac9e437",
+  "sizeBytes": 36794199,
+  "forceUpdate": false,
+  "releaseNotesEn": "fix(ci): validate google-services.json and fix keystore base64 decoding",
+  "releaseNotesBn": "নতুন ভার্সন v1.0 রিলিজ হয়েছে — বাগ ফিক্স ও নতুন ফিচার।",
+  "updatedAt": "2026-12-24T22:18:23Z"
+}

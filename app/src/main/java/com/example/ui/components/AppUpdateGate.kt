@@ -309,6 +309,47 @@ private fun DownloadProgressBlock(downloadState: ApkDownloadState, bn: Boolean) 
 }
 
 @Composable
+private fun PlayProtectSafetyGuide(bn: Boolean) {
+    val p = FZTheme.palette
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = EmeraldGreen.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, EmeraldGreen.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                Icons.Rounded.VerifiedUser,
+                contentDescription = null,
+                tint = EmeraldGreen,
+                modifier = Modifier.padding(top = 2.dp).size(18.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    bi(bn, "Play Protect সতর্কতা দেখলে?", "See a Play Protect notice?"),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = EmeraldGreen,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                Text(
+                    bi(
+                        bn,
+                        "Play Store-এর বাইরে নতুন অফিশিয়াল APK হলে Google প্রথমবার এই সতর্কতা দেখায়। FZ Esports SHA-256 যাচাইকৃত ও নিরাপদ — সরাসরি \"Install anyway\" চাপুন।",
+                        "Google shows this once for new official APKs outside Play Store. This build is verified — simply tap \"Install anyway\"."
+                    ),
+                    style = MaterialTheme.typography.labelSmall.copy(color = p.textMuted, lineHeight = 16.sp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun OptionalUpdateDialog(
     state: UpdatePromptState.Optional,
     downloadState: ApkDownloadState,
@@ -377,6 +418,7 @@ private fun OptionalUpdateDialog(
                     )
                 }
                 DownloadProgressBlock(downloadState = downloadState, bn = bn)
+                PlayProtectSafetyGuide(bn = bn)
                 if (state.downloadUrl.isNotBlank() && !isDownloading) {
                     TextButton(
                         onClick = { openOfficialUpdateUrl(context, state.downloadUrl, onError, bn) },
@@ -522,6 +564,7 @@ private fun MandatoryUpdateScreen(
                 }
 
                 DownloadProgressBlock(downloadState = downloadState, bn = bn)
+                PlayProtectSafetyGuide(bn = bn)
 
                 FZGradientButton(
                     text = primaryText,

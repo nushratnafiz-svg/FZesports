@@ -132,23 +132,42 @@ object AppUpdateManager {
         var apkName = DEFAULT_APK_NAME
         var apkSize = 0L
         var digestSha = ""
+        var manifestAssetUrl = ""
 
         if (assets != null) {
-            // Prefer exact fzesports.apk, otherwise pick first .apk asset (including legacy names)
             for (i in 0 until assets.length()) {
                 val asset = assets.optJSONObject(i) ?: continue
                 val name = asset.optString("name", "")
                 val lower = name.lowercase(Locale.US)
+                val downloadUrl = asset.optString("browser_download_url", "").trim()
+                if (lower == "version.json" && downloadUrl.isNotBlank()) {
+                    manifestAssetUrl = downloadUrl
+                }
                 if (lower == DEFAULT_APK_NAME || (apkUrl.isBlank() && lower.endsWith(".apk"))) {
                     apkName = sanitizeApkName(name)
-                    apkUrl = asset.optString("browser_download_url", "")
+                    apkUrl = downloadUrl
                     apkSize = asset.optLong("size", 0L).coerceAtLeast(0L)
                     val digest = asset.optString("digest", "")
                     if (digest.startsWith("sha256:", ignoreCase = true)) {
                         digestSha = digest.substringAfter(":").trim().lowercase(Locale.US)
                     }
-                    if (lower == DEFAULT_APK_NAME) break
                 }
+            }
+        }
+
+        // Prefer the attached version.json manifest so tags like "latest" still report exact versionCode/versionName
+        if (manifestAssetUrl.isNotBlank()) {
+            runCatching {
+                val manifestJson = JSONObject(fetchTextWithRedirects(manifestAssetUrl))
+                val m = parseVersionManifest(manifestJson)
+                return m.copy(
+                    apkFile = m.apkFile.ifBlank { apkName },
+                    downloadUrl = m.downloadUrl.ifBlank { apkUrl },
+                    sha256 = m.sha256.ifBlank { digestSha },
+                    sizeBytes = if (m.sizeBytes > 0L) m.sizeBytes else apkSize,
+                    publishedAt = m.publishedAt.ifBlank { json.optString("published_at", "").trim() },
+                    sourceLabel = "GitHub Release"
+                )
             }
         }
 
@@ -161,7 +180,7 @@ object AppUpdateManager {
                 .find(tagName)?.groupValues?.getOrNull(1)?.toLongOrNull()
             buildMatch ?: matches.lastOrNull()?.groupValues?.getOrNull(1)?.toLongOrNull()
         }
-        val cleanVerName = tagName.removePrefix("v").removePrefix("V").ifBlank { "latest" }
+        val cleanVerName = tagName.removePrefix("v").removePrefix("V").ifBlank { "1.0" }
         val force = bodyText.contains("[force]", ignoreCase = true) ||
             bodyText.contains("forceUpdate: true", ignoreCase = true)
 

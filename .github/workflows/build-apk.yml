@@ -74,13 +74,24 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > debug.keystore
             echo "Restored keystore from GitHub secret."
+            KEYSTORE_SOURCE="GitHub Secret (KEYSTORE_BASE64)"
           elif [ -f debug.keystore.base64 ]; then
             tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
             echo "Restored consistent debug.keystore from debug.keystore.base64."
+            KEYSTORE_SOURCE="debug.keystore.base64"
           else
-            echo "::warning::No debug.keystore.base64 found; generating fallback keystore."
+            echo "::warning::No KEYSTORE_BASE64 secret found; generating temporary fallback keystore. Add KEYSTORE_BASE64 in GitHub Secrets for in-place updates & Google Sign-In."
             keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            KEYSTORE_SOURCE="Temporary fallback keystore (set KEYSTORE_BASE64 secret!)"
           fi
+          SHA1=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA1:/ {print $2}')
+          SHA256=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/ {print $2}')
+          {
+            echo "### APK Signing Info"
+            echo "- **Source:** ${KEYSTORE_SOURCE}"
+            echo "- **SHA-1 (add to Firebase for Google Sign-In):** \`${SHA1}\`"
+            echo "- **SHA-256:** \`${SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Ensure gradlew is executable
         run: chmod +x ./gradlew

@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,8 +37,11 @@ import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Lock
@@ -49,6 +54,7 @@ import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -59,6 +65,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,8 +80,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,6 +119,10 @@ fun ChatThreadScreen(
     directory: List<PlayerDirectoryEntry>,
     tournaments: List<Tournament>,
     messages: List<ChatMessage>,
+    e2eeReady: Boolean = true,
+    isSending: Boolean = false,
+    sendError: String? = null,
+    onClearSendError: () -> Unit = {},
     decryptText: (ChatMessage) -> String,
     decryptMedia: (ChatMessage) -> ByteArray?,
     onSendMessage: (
@@ -122,6 +135,7 @@ fun ChatThreadScreen(
         replyPreview: String,
         onDone: () -> Unit
     ) -> Unit,
+    onDeleteMessage: (ChatMessage) -> Unit = {},
     onToggleReaction: (ChatMessage, String) -> Unit,
     onSetDisappearingHours: (Long) -> Unit,
     onSetTyping: (Boolean) -> Unit,
@@ -135,6 +149,7 @@ fun ChatThreadScreen(
     val palette = FZTheme.palette
     val bn = LocalAppStrings.current.isBangla
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val voiceController = remember(context) { VoiceNoteController(context.applicationContext) }
@@ -239,7 +254,12 @@ fun ChatThreadScreen(
         else -> "End-to-End Encrypted"
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(palette.obsidian)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.obsidian)
+            .imePadding()
+    ) {
         // WhatsApp-style Header
         Surface(
             color = palette.surface,
@@ -359,16 +379,63 @@ fun ChatThreadScreen(
         }
 
         // Message List
+        val decryptKeyEpoch = remember(e2eeReady, directory.size, thread.wrappedGroupKeys.size) {
+            Triple(e2eeReady, directory.size, thread.wrappedGroupKeys.size)
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (messages.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(if (thread.type == "SUPPORT") LiveCyan.copy(alpha = 0.16f) else palette.primary.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (thread.type == "SUPPORT") Icons.Rounded.SupportAgent else Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = if (thread.type == "SUPPORT") LiveCyan else palette.primary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        Text(
+                            if (thread.type == "SUPPORT") {
+                                bi(bn, "FZ অ্যাডমিন সাপোর্ট প্রস্তুত!", "FZ Admin Support is Ready!")
+                            } else {
+                                bi(bn, "প্রথম মেসেজটি পাঠান", "Start the conversation")
+                            },
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.textPrimary
+                        )
+                        Text(
+                            if (thread.type == "SUPPORT") {
+                                bi(bn, "ডিপোজিট, উইথড্র, রুম আইডি বা যেকোনো সমস্যায় নিচের কুইক বাটন অথবা মেসেজ লিখুন — সব প্লেয়ার সরাসরি অ্যাডমিনের সাথে চ্যাট করতে পারবেন।", "Tap a quick topic below or type your message — every player can chat directly with the FZ Admin team.")
+                            } else {
+                                bi(bn, "আপনার মেসেজ, ছবি এবং ভয়েস নোট সম্পূর্ণ এনক্রিপ্টেড থাকবে।", "Your messages, photos, and voice notes are encrypted.")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedGray
+                        )
+                    }
+                }
+            }
             items(messages, key = { it.id }) { msg ->
                 val isMine = msg.senderUid == currentUserId
-                val plain = remember(msg.id, msg.ciphertext) { decryptText(msg) }
-                val mediaBytes = remember(msg.id, msg.mediaCiphertext) { decryptMedia(msg) }
+                val plain = remember(msg.id, msg.ciphertext, decryptKeyEpoch) { decryptText(msg) }
+                val mediaBytes = remember(msg.id, msg.mediaCiphertext, decryptKeyEpoch) { decryptMedia(msg) }
                 val timeStr = remember(msg.createdAt) {
                     msg.createdAt?.toDate()?.let { SimpleDateFormat("HH:mm", Locale.US).format(it) }.orEmpty()
                 }
@@ -576,6 +643,70 @@ fun ChatThreadScreen(
             }
         }
 
+        // Support Quick-Reply Chips
+        if (thread.type == "SUPPORT" && !isRecording) {
+            val quickPrompts = remember(bn) {
+                listOf(
+                    bi(bn, "ডিপোজিট সমস্যা", "Deposit issue"),
+                    bi(bn, "উইথড্র হেল্প", "Withdraw help"),
+                    bi(bn, "রুম আইডি পাইনি", "Missing room ID"),
+                    bi(bn, "বাগ রিপোর্ট", "Report a bug")
+                )
+            }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(quickPrompts) { prompt ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = LiveCyan.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, LiveCyan.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(enabled = !isSending) {
+                                inputText = if (inputText.isBlank()) prompt else "$inputText $prompt"
+                            }
+                            .testTag("support_quick_chip_${prompt.hashCode()}")
+                    ) {
+                        Text(
+                            prompt,
+                            style = MaterialTheme.typography.labelMedium.copy(color = LiveCyan, fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Inline Send Error Banner
+        if (!sendError.isNullOrBlank()) {
+            Surface(
+                color = AlertRed.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, AlertRed.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = AlertRed, modifier = Modifier.size(18.dp))
+                    Text(
+                        sendError,
+                        style = MaterialTheme.typography.bodySmall.copy(color = palette.textPrimary),
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    IconButton(onClick = onClearSendError) {
+                        Icon(Icons.Rounded.Close, contentDescription = bi(bn, "বন্ধ", "Dismiss"), tint = MutedGray)
+                    }
+                }
+            }
+        }
+
         // Reply Preview Strip
         val activeReply = replyTarget
         if (activeReply != null) {
@@ -687,8 +818,9 @@ fun ChatThreadScreen(
                         modifier = Modifier.weight(1f).testTag("chat_message_input")
                     )
                     Spacer(Modifier.width(4.dp))
-                    if (inputText.isNotBlank()) {
+                    if (inputText.isNotBlank() || isSending) {
                         IconButton(
+                            enabled = !isSending && inputText.isNotBlank(),
                             onClick = {
                                 val txt = inputText.trim()
                                 val r = replyTarget
@@ -703,7 +835,15 @@ fun ChatThreadScreen(
                                 .background(palette.primary)
                                 .testTag("chat_send_button")
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = bi(bn, "পাঠান", "Send"), tint = Color.White)
+                            if (isSending) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            } else {
+                                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = bi(bn, "পাঠান", "Send"), tint = Color.White)
+                            }
                         }
                     } else {
                         IconButton(
@@ -731,22 +871,24 @@ fun ChatThreadScreen(
         }
     }
 
-    // Message Reaction + Reply Dialog
+    // Message Reaction + Reply + Copy + Delete Dialog
     val target = actionTarget
     if (target != null) {
+        val isOwnMsg = target.first.senderUid == currentUserId
         AlertDialog(
             onDismissRequest = { actionTarget = null },
             containerColor = palette.surface,
             title = { Text(target.first.senderIgn, color = palette.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(target.second, style = MaterialTheme.typography.bodySmall, color = MutedGray, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(target.second, style = MaterialTheme.typography.bodySmall, color = MutedGray, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         QUICK_REACTIONS.forEach { emoji ->
                             Surface(
                                 shape = CircleShape,
                                 color = palette.surfaceElevated,
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
                                     .size(40.dp)
                                     .clickable {
                                         onToggleReaction(target.first, emoji)
@@ -757,18 +899,51 @@ fun ChatThreadScreen(
                             }
                         }
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TextButton(
+                            onClick = {
+                                clipboardManager.setText(AnnotatedString(target.second))
+                                onShowToast(bi(bn, "মেসেজ কপি করা হয়েছে!", "Message copied!"), false)
+                                actionTarget = null
+                            },
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = LiveCyan, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(bi(bn, "কপি", "Copy"), color = LiveCyan)
+                        }
+                        if (isOwnMsg) {
+                            TextButton(
+                                onClick = {
+                                    onDeleteMessage(target.first)
+                                    actionTarget = null
+                                },
+                                modifier = Modifier.height(48.dp)
+                            ) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = AlertRed, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(bi(bn, "মুছুন", "Delete"), color = AlertRed)
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    replyTarget = target
-                    actionTarget = null
-                }) {
-                    Text(bi(bn, "রিপ্লাই দিন", "Reply"), color = LiveCyan)
+                TextButton(
+                    onClick = {
+                        replyTarget = target
+                        actionTarget = null
+                    },
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text(bi(bn, "রিপ্লাই দিন", "Reply"), color = LiveCyan, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { actionTarget = null }) {
+                TextButton(onClick = { actionTarget = null }, modifier = Modifier.height(48.dp)) {
                     Text(bi(bn, "বন্ধ", "Close"), color = MutedGray)
                 }
             }

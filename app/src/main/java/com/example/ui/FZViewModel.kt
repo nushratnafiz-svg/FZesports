@@ -171,6 +171,16 @@ class FZViewModel(
     private val _e2eeReady = MutableStateFlow(false)
     val e2eeReady: StateFlow<Boolean> = _e2eeReady.asStateFlow()
 
+    private val _isSendingChat = MutableStateFlow(false)
+    val isSendingChat: StateFlow<Boolean> = _isSendingChat.asStateFlow()
+
+    private val _chatSendError = MutableStateFlow<String?>(null)
+    val chatSendError: StateFlow<String?> = _chatSendError.asStateFlow()
+
+    fun clearChatSendError() {
+        _chatSendError.value = null
+    }
+
     fun effectiveTemplateFor(category: MatchCategory): ModeTemplate =
         modeTemplates.value.firstOrNull { it.category.equals(category.name, ignoreCase = true) }
             ?: defaultModeTemplateFor(category)
@@ -289,11 +299,14 @@ class FZViewModel(
         }
         viewModelScope.launch {
             combine(profile, effectiveRole) { p, r -> p to r }.collect { (p, r) ->
-                if (p != null && p.ign.isNotBlank() && p.ffUid.isNotBlank()) {
+                if (currentUserId.isNotBlank()) {
+                    val safeIgn = p?.ign?.trim().takeIf { !it.isNullOrBlank() }
+                        ?: currentUserEmail.substringBefore("@").ifBlank { "FZ Player" }
+                    val safeFfUid = p?.ffUid?.trim().takeIf { !it.isNullOrBlank() } ?: "10000"
                     chatRepo.ensureIdentityBootstrapped(
                         uid = currentUserId,
-                        ign = p.ign,
-                        ffUid = p.ffUid,
+                        ign = safeIgn,
+                        ffUid = safeFfUid,
                         role = r.key
                     ).onSuccess {
                         _e2eeReady.value = true
@@ -1449,15 +1462,25 @@ class FZViewModel(
         chatRepo.resolveChatAesKey(thread, currentUserId, playerDirectory.value)
 
     fun decryptChatText(thread: ChatThread, msg: ChatMessage): String {
-        val key = resolveChatAesKey(thread) ?: return bi(bn, "এনক্রিপশন কী সিঙ্ক হচ্ছে...", "Syncing encryption keys...")
-        return FZE2ECryptoEngine.decryptText(key, msg.ciphertext, msg.iv)
-            ?: bi(bn, "ডিক্রিপ্ট করা যায়নি", "Encrypted message")
+        val keys = chatRepo.resolveCandidateDecryptKeys(thread, currentUserId, playerDirectory.value)
+        if (keys.isEmpty()) {
+            return bi(bn, "এনক্রিপশন কী সিঙ্ক হচ্ছে...", "Syncing encryption keys...")
+        }
+        keys.forEach { key ->
+            val decoded = FZE2ECryptoEngine.decryptText(key, msg.ciphertext, msg.iv)
+            if (decoded != null) return decoded
+        }
+        return bi(bn, "ডিক্রিপ্ট করা যায়নি", "Encrypted message")
     }
 
     fun decryptChatMedia(thread: ChatThread, msg: ChatMessage): ByteArray? {
         if (msg.mediaCiphertext.isBlank()) return null
-        val key = resolveChatAesKey(thread) ?: return null
-        return FZE2ECryptoEngine.decryptMediaAttachment(key, msg.mediaCiphertext)
+        val keys = chatRepo.resolveCandidateDecryptKeys(thread, currentUserId, playerDirectory.value)
+        keys.forEach { key ->
+            val decoded = FZE2ECryptoEngine.decryptMediaAttachment(key, msg.mediaCiphertext)
+            if (decoded != null) return decoded
+        }
+        return null
     }
 
     fun openOrCreateDm(peer: PlayerDirectoryEntry, onOpened: (String) -> Unit) {
@@ -1481,9 +1504,9 @@ class FZViewModel(
         val roleKey = effectiveRole.value.key
         viewModelScope.launch {
             _isBusy.value = true
+            _chatSendError.value = null
             chatRepo.openOrCreateSupportChat(currentUserId, myIgn, myFfUid, roleKey, playerDirectory.value)
                 .onSuccess { id ->
-                    _e2eeReady.value = true
                     emitSfx(SfxType.UI_TAP)
                     onOpened(id)
                 }
@@ -1498,17 +1521,20 @@ class FZViewModel(
         val myFfUid = p?.ffUid?.ifBlank { "10000" } ?: "10000"
         val roleKey = effectiveRole.value.key
         viewModelScope.launch {
-            chatRepo.ensureIdentityBootstrapped(currentUserId, myIgn, myFfUid, roleKey)
+            _chatSendError.value = null
+            runCatching { chatRepo.ensureIdentityBootstrapped(currentUserId, myIgn, myFfUid, roleKey) }
             onOpened(thread.id)
         }
     }
 
     fun createGroupChat(title: String, members: List<PlayerDirectoryEntry>, onCreated: (String) -> Unit) {
-        val p = profile.value ?: return
+        val p = profile.value
+        val myIgn = p?.ign?.ifBlank { currentUserEmail.substringBefore("@") } ?: "FZ Player"
+        val myFfUid = p?.ffUid?.ifBlank { "10000" } ?: "10000"
         val roleKey = effectiveRole.value.key
         viewModelScope.launch {
             _isBusy.value = true
-            chatRepo.createGroupChat(currentUserId, p.ign.ifBlank { "Player" }, p.ffUid.ifBlank { "10000" }, roleKey, title, members)
+            chatRepo.createGroupChat(currentUserId, myIgn, myFfUid, roleKey, title, members)
                 .onSuccess { id ->
                     _e2eeReady.value = true
                     emitSfx(SfxType.HITMARKER)
@@ -1536,6 +1562,8 @@ class FZViewModel(
         val myFfUid = p?.ffUid?.ifBlank { "10000" } ?: "10000"
         val roleKey = effectiveRole.value.key
         viewModelScope.launch {
+            _isSendingChat.value = true
+            _chatSendError.value = null
             chatRepo.sendEncryptedMessage(
                 thread = thread,
                 myUid = currentUserId,
@@ -1551,10 +1579,23 @@ class FZViewModel(
                 replyToMsgId = replyToMsgId,
                 replyPreview = replyPreview
             ).onSuccess {
-                _e2eeReady.value = true
+                if (thread.type != "SUPPORT") _e2eeReady.value = true
                 emitSfx(SfxType.UI_TAP)
                 onSent()
-            }.onFailure { showToast(friendlyError(it), isError = true) }
+            }.onFailure { err ->
+                val msg = friendlyError(err)
+                _chatSendError.value = msg
+                showToast(msg, isError = true)
+            }
+            _isSendingChat.value = false
+        }
+    }
+
+    fun deleteChatMessage(chatId: String, messageId: String) {
+        viewModelScope.launch {
+            chatRepo.deleteMessage(chatId, messageId)
+                .onSuccess { showToast(bi(bn, "মেসেজ মুছে ফেলা হয়েছে", "Message deleted")) }
+                .onFailure { showToast(friendlyError(it), isError = true) }
         }
     }
 
